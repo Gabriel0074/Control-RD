@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle Natura Profissional </title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen p-6">
+<div class="max-w-7xl mx-auto">
+<h1 class="text-4xl font-bold mb-6 bg-gradient-to-r from-yellow-400 to-white bg-clip-text text-transparent">
+ Controle Natura
+</h1>
+
+<div class="grid md:grid-cols-4 gap-4 mb-6">
+<div class="bg-slate-900 rounded-2xl p-5"><p>Total Vendido</p><h2 id="vendas" class="text-3xl text-blue-400 font-bold">R$ 0,00</h2></div>
+<div class="bg-slate-900 rounded-2xl p-5"><p>Total Recebido</p><h2 id="recebidoTotal" class="text-3xl text-green-400 font-bold">R$ 0,00</h2></div>
+<div class="bg-slate-900 rounded-2xl p-5"><p>Total Pendente</p><h2 id="pendenteTotal" class="text-3xl text-red-400 font-bold">R$ 0,00</h2></div>
+<div class="bg-slate-900 rounded-2xl p-5"><p>Clientes</p><h2 id="clientesQtd" class="text-3xl text-yellow-400 font-bold">0</h2></div>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+<div class="bg-slate-900 rounded-2xl p-5">
+<h3 class="font-bold mb-4">Novo Cliente</h3>
+<input id="cliente" class="w-full p-3 mb-2 rounded bg-slate-800" placeholder="Nome">
+<input id="telefone" class="w-full p-3 mb-2 rounded bg-slate-800" placeholder="Telefone">
+<input id="compra" type="number" class="w-full p-3 mb-2 rounded bg-slate-800" placeholder="Valor da compra">
+<input id="entrada" type="number" value="0" class="w-full p-3 mb-2 rounded bg-slate-800" placeholder="Entrada">
+<input id="parcelas" type="number" value="1" class="w-full p-3 mb-2 rounded bg-slate-800" placeholder="Parcelas">
+<button onclick="adicionar()" class="w-full bg-indigo-600 p-3 rounded">Cadastrar</button>
+</div>
+
+<div class="lg:col-span-2 bg-slate-900 rounded-2xl p-5">
+<input id="pesquisa" onkeyup="render()" class="w-full p-3 mb-4 rounded bg-slate-800" placeholder="Pesquisar cliente">
+<table class="w-full">
+<thead><tr class="text-left">
+<th>Cliente</th><th>Compra</th><th>Recebido</th><th>Pendente</th><th>Ações</th>
+</tr></thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<script>
+
+let clientes = [];
+
+function moeda(v){
+    return Number(v).toLocaleString('pt-BR',{
+        style:'currency',
+        currency:'BRL'
+    });
+}
+
+function salvar(){
+    localStorage.setItem(
+        'clientesTailwind',
+        JSON.stringify(clientes)
+    );
+}
+
+function carregar(){
+    clientes = JSON.parse(
+        localStorage.getItem('clientesTailwind') || '[]'
+    );
+}
+
+function adicionar(){
+
+    const nome = document.getElementById('cliente').value.trim();
+    const telefone = document.getElementById('telefone').value.trim();
+    const compra = Number(document.getElementById('compra').value);
+    const entrada = Number(document.getElementById('entrada').value);
+
+    if(!nome || compra <= 0){
+        alert('Preencha os dados corretamente.');
+        return;
+    }
+
+    clientes.push({
+        nome,
+        telefone,
+        compra,
+        recebido: entrada,
+        pendente: compra - entrada
+    });
+
+    salvar();
+
+    document.getElementById('cliente').value = '';
+    document.getElementById('telefone').value = '';
+    document.getElementById('compra').value = '';
+    document.getElementById('entrada').value = '0';
+
+    render();
+}
+
+function receber(i){
+
+    let valor = prompt("Valor recebido:");
+
+    if(!valor) return;
+
+    valor = Number(valor);
+
+    if(isNaN(valor) || valor <= 0){
+        alert("Valor inválido.");
+        return;
+    }
+
+    clientes[i].recebido += valor;
+    clientes[i].pendente = Math.max(
+        0,
+        clientes[i].pendente - valor
+    );
+
+    salvar();
+    render();
+}
+
+function editar(i){
+
+    const c = clientes[i];
+
+    const novoNome = prompt(
+        "Nome do cliente:",
+        c.nome
+    );
+
+    if(novoNome === null) return;
+
+    const novoTelefone = prompt(
+        "Telefone:",
+        c.telefone || ""
+    );
+
+    if(novoTelefone === null) return;
+
+    const novaCompra = Number(
+        prompt(
+            "Valor da compra:",
+            c.compra
+        )
+    );
+
+    if(isNaN(novaCompra) || novaCompra <= 0){
+        alert("Valor inválido.");
+        return;
+    }
+
+    const novoRecebido = Number(
+        prompt(
+            "Valor recebido:",
+            c.recebido
+        )
+    );
+
+    if(isNaN(novoRecebido) || novoRecebido < 0){
+        alert("Valor inválido.");
+        return;
+    }
+
+    c.nome = novoNome;
+    c.telefone = novoTelefone;
+    c.compra = novaCompra;
+    c.recebido = novoRecebido;
+    c.pendente = Math.max(
+        0,
+        novaCompra - novoRecebido
+    );
+
+    salvar();
+    render();
+
+    alert("Cliente atualizado com sucesso!");
+}
+
+function excluir(i){
+
+    if(!confirm(
+        `Deseja excluir ${clientes[i].nome}?`
+    )){
+        return;
+    }
+
+    clientes.splice(i,1);
+
+    salvar();
+    render();
+}
+
+function render(){
+
+    let vendas = 0;
+    let recebido = 0;
+    let pendente = 0;
+
+    const filtro =
+    (document.getElementById('pesquisa').value || '')
+    .toLowerCase();
+
+    const lista = document.getElementById('lista');
+
+    lista.innerHTML = '';
+
+    clientes.forEach((c,i)=>{
+
+        if(!c.nome.toLowerCase().includes(filtro))
+            return;
+
+        vendas += c.compra;
+        recebido += c.recebido;
+        pendente += c.pendente;
+
+        lista.innerHTML += `
+        <tr class="border-b border-slate-800">
+
+            <td>${c.nome}</td>
+
+            <td>${moeda(c.compra)}</td>
+
+            <td>${moeda(c.recebido)}</td>
+
+            <td>
+                ${
+                c.pendente === 0
+                ? '<span class="text-green-400 font-bold">✅ PAGO</span>'
+                : moeda(c.pendente)
+                }
+            </td>
+
+            <td>
+                <div class="flex flex-col gap-2">
+
+                    <button
+                    onclick="receber(${i})"
+                    class="bg-green-600 hover:bg-green-700 px-3 py-1 rounded">
+                    Receber
+                    </button>
+
+                    <button
+                    onclick="editar(${i})"
+                    class="bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded">
+                    Editar
+                    </button>
+
+                    <button
+                    onclick="excluir(${i})"
+                    class="bg-red-600 hover:bg-red-700 px-3 py-1 rounded">
+                    Excluir
+                    </button>
+
+                </div>
+            </td>
+
+        </tr>`;
+    });
+
+    document.getElementById('vendas').textContent =
+        moeda(vendas);
+
+    document.getElementById('recebidoTotal').textContent =
+        moeda(recebido);
+
+    document.getElementById('pendenteTotal').textContent =
+        moeda(pendente);
+
+    document.getElementById('clientesQtd').textContent =
+        clientes.length;
+}
+
+carregar();
+render();
+
+</script>
+</body>
+</html>
+</body>
+</html>
